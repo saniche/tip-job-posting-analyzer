@@ -1,24 +1,21 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { build } from 'esbuild';
+import { importBundled } from './_bundle.mjs';
 
-const bundle = await build({
-  entryPoints: ['src/background/api.ts'],
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
-  write: false,
-});
-const api = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
+const api = await importBundled('src/background/api.ts');
 
 let requests;
+let storage;
 
 beforeEach(() => {
   requests = [];
+  storage = { auth: { accessToken: 'test-token', expiresAt: Date.now() + 60_000, signedInAt: Date.now() } };
   globalThis.chrome = {
     storage: {
       session: {
-        get: async () => ({ auth: { accessToken: 'test-token', expiresAt: Date.now() + 60_000 } }),
+        get: async (key) => ({ [key]: storage[key] }),
+        set: async (items) => Object.assign(storage, items),
+        remove: async (key) => { delete storage[key]; },
       },
     },
   };
@@ -48,4 +45,21 @@ test('refuses cross-origin absolute and protocol-relative URLs', async () => {
   await assert.rejects(api.api('http://other.example/status'), /Refusing cross-origin request/);
   await assert.rejects(api.api('//other.example/status'), /Refusing cross-origin request/);
   assert.deepEqual(requests, []);
+});
+
+test('a 401 clears the session and reports the API message', async () => {
+  globalThis.fetch = async () => ({
+    status: 401, ok: false,
+    json: async () => ({ error: { code: 'UNAUTHORIZED', message: 'Could not validate credentials' } }),
+  });
+  await assert.rejects(api.api('/jobs/normalize'), (e) =>
+    e instanceof api.AuthError && /rejected your sign-in \(401: Could not validate credentials\)/.test(e.message));
+  assert.equal(storage.auth, undefined);
+  assert.match(storage.authNotice, /Could not validate credentials/);
+});
+
+test('a 401 without a JSON body still clears the session', async () => {
+  globalThis.fetch = async () => ({ status: 401, ok: false, json: async () => { throw new SyntaxError('no body'); } });
+  await assert.rejects(api.api('/jobs/normalize'), /rejected your sign-in \(401\)/);
+  assert.equal(storage.auth, undefined);
 });

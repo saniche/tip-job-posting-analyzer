@@ -7,7 +7,8 @@ import { randomUUID } from 'node:crypto';
 const PORT = Number(process.env.PORT ?? 8000);
 const DURATION = Number(process.env.DURATION_MS ?? 12_000);
 
-let validToken = null;        // GET /admin/expire clears it -> next request gets 401
+const seenTokens = new Set();    // Bearer tokens that reached the mock
+const expiredTokens = new Set(); // GET /admin/expire moves seen tokens here -> their next request gets 401
 const jobs = new Map();       // processing_job_id -> { url, startedAt }
 
 const json = (res, code, body) => {
@@ -37,25 +38,20 @@ http.createServer(async (req, res) => {
       <p>Apply now.</p>`);
   }
 
+  // Sign-in happens in Keycloak, so the mock accepts any Bearer token it has not expired.
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+
   if (req.method === 'GET' && pathname === '/admin/expire') {
-    validToken = null;
-    return json(res, 200, { expired: true });
+    for (const t of seenTokens) expiredTokens.add(t);
+    return json(res, 200, { expired: expiredTokens.size });
   }
 
-  if (req.method === 'POST' && pathname === '/auth/login') {
-    const { username, password } = await readBody(req);
-    if (username === 'demo' && password === 'demo') {
-      validToken = randomUUID();
-      return json(res, 200, { access_token: validToken, token_type: 'bearer' });
-    }
-    return json(res, 401, { detail: 'Invalid credentials' });
-  }
-
-  // --- everything below needs the Bearer token ---
-  if (!validToken || req.headers.authorization !== `Bearer ${validToken}`) {
+  // --- everything below needs a Bearer token ---
+  if (!token || expiredTokens.has(token)) {
     console.log('  -> 401');
     return json(res, 401, { detail: 'Not authenticated' });
   }
+  seenTokens.add(token);
 
   if (req.method === 'POST' && pathname === '/jobs/analyze') {
     const { url, content } = await readBody(req);
@@ -92,4 +88,4 @@ http.createServer(async (req, res) => {
   }
 
   json(res, 404, { detail: 'Not found' });
-}).listen(PORT, () => console.log(`Mock server on http://localhost:${PORT}  (job duration ${DURATION} ms, login demo/demo)`));
+}).listen(PORT, () => console.log(`Mock server on http://localhost:${PORT}  (job duration ${DURATION} ms, any Bearer token)`));

@@ -4,9 +4,10 @@
 <body>
   <section id="login" hidden>
     <h1>Sign in</h1>
-    <input id="username" placeholder="Username" autocomplete="username">
-    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <p id="notice" class="notice" role="status" hidden></p>
+    <p class="hint">You sign in on the Keycloak page that opens in a new window.</p>
     <button id="loginBtn">Sign in</button>
+    <button id="registerBtn" class="ghost">Create account</button>
   </section>
 
   <section id="main" hidden>

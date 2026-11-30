@@ -5,8 +5,11 @@ import { loadEnvFile } from 'node:process';
 
 if (existsSync('.env')) loadEnvFile('.env');
 const apiBase = process.env.API_BASE ?? 'http://localhost:8000/api/v1';
+const keycloakIssuer = (process.env.KEYCLOAK_ISSUER || 'http://localhost:8080/realms/job-process').replace(/\/+$/, '');
+const keycloakClientId = process.env.KEYCLOAK_CLIENT_ID || 'job-process-extension';
+
 const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
-manifest.host_permissions = [new URL(apiBase).origin + '/*'];
+manifest.host_permissions = [...new Set([apiBase, keycloakIssuer].map((url) => `${new URL(url).origin}/*`))];
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/popup', { recursive: true });
@@ -19,7 +22,9 @@ await build({
   format: 'esm',
   target: 'chrome120',
   define: {
-    __API_BASE__: JSON.stringify(apiBase)
+    __API_BASE__: JSON.stringify(apiBase),
+    __KEYCLOAK_ISSUER__: JSON.stringify(keycloakIssuer),
+    __KEYCLOAK_CLIENT_ID__: JSON.stringify(keycloakClientId),
   }
 });
 

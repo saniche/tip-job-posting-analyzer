@@ -15,3 +15,5 @@ li { border: 1px solid #ddd; border-radius: 6px; padding: 8px; margin-bottom: 8p
 .result { margin-top: 4px; max-height: 160px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
 .field { font-size: 12px; margin-top: 2px; }
 .err { color: #b91c1c; margin-top: 4px; }
+.hint { color: #555; margin: 0 0 8px; }
+.notice { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; }

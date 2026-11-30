@@ -1,6 +1,18 @@
-// Injected at build time; the generated manifest receives the matching host permission.
+// Injected at build time; the generated manifest receives the matching host permissions.
 declare const __API_BASE__: string;
+declare const __KEYCLOAK_ISSUER__: string;
+declare const __KEYCLOAK_CLIENT_ID__: string;
 export const API_BASE = __API_BASE__;
+
+// Keycloak (OIDC): public client, Authorization Code + PKCE through chrome.identity.
+export const KEYCLOAK_ISSUER = __KEYCLOAK_ISSUER__.replace(/\/+$/, '');
+export const KEYCLOAK_CLIENT_ID = __KEYCLOAK_CLIENT_ID__;
+export const OIDC_SCOPE = 'openid email profile';
+export const OIDC = {
+  authorize: `${KEYCLOAK_ISSUER}/protocol/openid-connect/auth`,
+  token: `${KEYCLOAK_ISSUER}/protocol/openid-connect/token`,
+  logout: `${KEYCLOAK_ISSUER}/protocol/openid-connect/logout`,
+};
 
 export function resolveApiUrl(pathOrUrl: string): URL {
   const base = new URL(`${API_BASE.replace(/\/+$/, '')}/`);
@@ -11,7 +23,6 @@ export function resolveApiUrl(pathOrUrl: string): URL {
 }
 
 export const ENDPOINTS = {
-  login: '/auth/login',                                                            // ASSUMPTION: adjust to your auth endpoint
   analyze: '/jobs/normalize',
   processingJob: (id: string) => `/processing-jobs/${encodeURIComponent(id)}`,
   result: (resultId: string) => `/jobs/${encodeURIComponent(resultId)}`,        // ASSUMPTION: adjust to your result endpoint

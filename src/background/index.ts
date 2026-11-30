@@ -5,14 +5,18 @@ import type { Request, Response } from '../shared/messages';
 async function handle(msg: Request): Promise<Response> {
   switch (msg.type) {
     case 'login':
-      await auth.login(msg.username, msg.password);
+    case 'register':
+      // Opens the Keycloak window; the popup usually closes meanwhile and re-renders when reopened.
+      await (msg.type === 'register' ? auth.register() : auth.login());
       await jobs.resumePolling();
       return { ok: true };
     case 'logout':
       await auth.logout();
       return { ok: true };
-    case 'authState':
-      return { ok: true, data: { authenticated: (await auth.getToken()) !== null } };
+    case 'authState': {
+      const authenticated = (await auth.getToken()) !== null;
+      return { ok: true, data: { authenticated, notice: authenticated ? null : await auth.getAuthNotice() } };
+    }
     case 'submitActive': {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab) throw new Error('No active tab');

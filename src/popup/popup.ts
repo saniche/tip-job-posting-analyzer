@@ -53,8 +53,11 @@ function renderJob(job: Job): HTMLLIElement {
 }
 
 async function render() {
-  const state = await send<{ authenticated: boolean }>({ type: 'authState' });
+  const state = await send<{ authenticated: boolean; notice: string | null }>({ type: 'authState' });
   const authed = state.ok && state.data?.authenticated === true;
+  const notice = state.ok ? state.data?.notice ?? '' : '';
+  $('notice').textContent = notice; // textContent only: may contain server text
+  $('notice').hidden = !notice;
   $('login').hidden = authed;
   $('main').hidden = !authed;
 
@@ -71,12 +74,8 @@ async function run(req: Parameters<typeof send>[0]) {
   await render();
 }
 
-$('loginBtn').addEventListener('click', async () => {
-  const username = $<HTMLInputElement>('username').value.trim();
-  const password = $<HTMLInputElement>('password').value;
-  await run({ type: 'login', username, password });
-  $<HTMLInputElement>('password').value = '';
-});
+$('loginBtn').addEventListener('click', () => run({ type: 'login' }));
+$('registerBtn').addEventListener('click', () => run({ type: 'register' }));
 $('analyzeBtn').addEventListener('click', () => run({ type: 'submitActive' }));
 $('clearBtn').addEventListener('click', () => run({ type: 'clearFinished' }));
 $('logoutBtn').addEventListener('click', () => run({ type: 'logout' }));

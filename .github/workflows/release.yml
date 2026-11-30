@@ -20,6 +20,8 @@ jobs:
       - run: npm run build
         env:
           API_BASE: ${{ vars.API_BASE }}
+          KEYCLOAK_ISSUER: ${{ vars.KEYCLOAK_ISSUER || 'https://auth.saniche.dev/realms/job-process' }}
+          KEYCLOAK_CLIENT_ID: ${{ vars.KEYCLOAK_CLIENT_ID || 'job-process-extension' }}
       - run: cd dist && zip -r ../tip-job-posting-analyzer-${{ github.ref_name }}.zip .
       - uses: softprops/action-gh-release@v2
         with:

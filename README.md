@@ -9,15 +9,44 @@ over `.env`. The URL is embedded in the extension and must not contain secrets.
 The build sets the matching host permission in `dist/manifest.json`. After changing
 the URL, rebuild and reload the extension in Chrome. Configure `ENDPOINTS` in
 src/shared/config.ts.
-Same auth, endpoints, job pool (max 10 active) and polling as the generic Page Analyzer.
+Same endpoints, job pool (max 10 active) and polling as the generic Page Analyzer.
 Endpoint paths are relative to `API_BASE`, including its path prefix: for example,
 `/jobs/normalize` with `http://localhost:8000/api/v1` resolves to
 `http://localhost:8000/api/v1/jobs/normalize`. Absolute URLs must have the same origin.
 
 ## Authentication
-The login response must contain `access_token`. The extension treats the token as valid for
-23 hours and 50 minutes locally, leaving a 10-minute margin before its 24-hour server lifetime.
-Session storage is cleared when the browser closes; a server 401 also requires signing in again.
+Sign-in goes through Keycloak (realm `job-process`), like the API and the web client. The extension is a
+public OIDC client using Authorization Code + PKCE (S256) through `chrome.identity.launchWebAuthFlow`; it
+never sees the password. **Sign in** (or **Create account**, which opens Keycloak's registration page)
+opens a Keycloak window. The popup may close meanwhile; reopen it once you have signed in.
+
+Build-time settings (environment or root `.env`, like `API_BASE`; the build adds their origins to `host_permissions`):
+
+| Variable | Default |
+|---|---|
+| `KEYCLOAK_ISSUER` | `http://localhost:8080/realms/job-process` (production: `https://auth.saniche.dev/realms/job-process`) |
+| `KEYCLOAK_CLIENT_ID` | `job-process-extension` |
+
+The issuer host must be the one the API validates against (`localhost` and `127.0.0.1` are different issuers).
+
+Tokens are kept in `chrome.storage.session` (memory only, cleared when the browser closes). The access token
+(15 minutes in the dev realm) is refreshed with the refresh token when it expires. If the refresh fails or the
+API answers 401, the extension asks you to sign in again. **Sign out** also ends the Keycloak session.
+
+### Keycloak client and extension ID
+The redirect URI is `https://<extension-id>.chromiumapp.org/`, so the extension ID is pinned by the public
+`key` in `manifest.json`: every unpacked install gets `nodmifmcmbbhpgddnbdokkggbelfoobd`. The private key
+(`extension-key.pem`) is not committed. The Keycloak client needs:
+
+- Client ID `job-process-extension`: public, Standard flow on, Direct access grants off, PKCE method `S256`
+- Valid redirect URI `https://nodmifmcmbbhpgddnbdokkggbelfoobd.chromiumapp.org/*`
+- Web origin `chrome-extension://nodmifmcmbbhpgddnbdokkggbelfoobd` (the background script sends this `Origin`;
+  without it Keycloak answers `403 Invalid origin` to the token, refresh and logout requests)
+- An audience mapper adding `job-process-api` to the access token `aud`
+
+The dev realm in `job-process-api/keycloak/realm-export.json` already contains it. Create the same client in
+the production realm (`https://auth.saniche.dev/admin`). A Chrome Web Store listing gets its own ID; add its
+redirect URI to the client if you publish there.
 
 ## What it sends
 `POST /jobs/normalize` {url, content}
@@ -34,8 +63,16 @@ posting can't be submitted again while it is waiting/pending/processing.
 result is loaded from ENDPOINTS.result (assumed `GET /results/{result_id}`). Client polls 2s -> 10s with backoff.
 
 ## Local testing
+Unit tests: `npm test`.
+
+Sign-in always needs Keycloak: start it from `job-process-api` with
+`docker compose -f docker-compose.postman.yml up -d keycloak` (see its `Docs/keycloak-local-dev.md`), load
+`dist/` unpacked, check that chrome://extensions shows the ID `nodmifmcmbbhpgddnbdokkggbelfoobd`, and sign in
+as `candidate@example.com` / `DevPassword123!`.
+
 For the mock server, build with `API_BASE` set to `http://localhost:8000` and set
-the analyze endpoint to `/jobs/analyze` in config.ts.
-Run `npm run mock` (login demo/demo), build, and load dist/ unpacked. Test pages: http://localhost:8000/page/1, /page/2, ...
-(a slug containing "fail" makes the job fail). `DURATION_MS=60000 npm run mock` for slow jobs; `GET /admin/expire` invalidates the token.
+the analyze endpoint to `/jobs/analyze` in config.ts. The mock accepts any Bearer token.
+Run `npm run mock`, build, and load dist/ unpacked. Test pages: http://localhost:8000/page/1, /page/2, ...
+(a slug containing "fail" makes the job fail). `DURATION_MS=60000 npm run mock` for slow jobs; `GET /admin/expire`
+makes the tokens seen so far get 401.
 For the real server, restore the analyze endpoint and build with the appropriate `API_BASE`.

@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Tip Job Posting Analyzer",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Send the job posting you are viewing to the server for async analysis.",
-  "permissions": ["activeTab", "scripting", "storage", "alarms", "contextMenus"],
-  "host_permissions": ["http://localhost:8000/*"],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0uivJgcGtW1Z0CfQM8DXtnhipJd+WPGP7iS1PiJOqtN8j2/sy1OsFhHKRFRrVLEs3bLWAjrPU9uXYFnO8XHxMJ+bz0Z6S0Pl3H5gcXFlugbJwimv9qlCta9PkLglhiTo60rTV0Dt/12w/fJ/W8PuiBusOHJEKLJve4YpJ0ntEiR6TIUqrd7TWPFF0i6FbO1OJ7UnjIRmwbRu9+L0x1lrpBsabiK1zXsUty7VzMrx6iKdyXY7B21UiMhoG8j1U0X171lizjs+H0pPA0F7NEc2+14mzm5aRYKHQsIxgUaT6Zs4UHmNSGkWtVrfYZW8OGqtpM4BRNs/WG9+huSMbsuuUQIDAQAB",
+  "permissions": ["activeTab", "scripting", "storage", "alarms", "contextMenus", "identity"],
+  "host_permissions": ["http://localhost:8000/*", "http://localhost:8080/*"],
   "background": { "service_worker": "background/index.js", "type": "module" },
   "action": { "default_popup": "popup/popup.html" }
 }

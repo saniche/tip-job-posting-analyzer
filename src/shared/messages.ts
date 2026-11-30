@@ -1,5 +1,6 @@
 export type Request =
-  | { type: 'login'; username: string; password: string }
+  | { type: 'login' }
+  | { type: 'register' }
   | { type: 'logout' }
   | { type: 'authState' }
   | { type: 'submitActive' }

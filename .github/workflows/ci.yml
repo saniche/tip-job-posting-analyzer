@@ -18,3 +18,4 @@ jobs:
       - run: npm run build
         env:
           API_BASE: https://tip-api.saniche.dev/api/v1
+          KEYCLOAK_ISSUER: https://auth.saniche.dev/realms/job-process

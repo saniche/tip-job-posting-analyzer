@@ -5,7 +5,8 @@
   "scripts": {
     "mock": "node mock-server.mjs",
     "build": "node build.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.270",
